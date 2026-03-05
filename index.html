@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows File Manager — Duplicate Finder</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>File Manager &amp; Duplicate Finder</h1>
+        <div class="header-actions">
+            <button id="btn-scan" class="btn btn-primary" onclick="startScan()">
+                <span class="icon">&#x1F50D;</span> Start Scan
+            </button>
+            <button id="btn-export" class="btn btn-secondary" onclick="exportCsv()">
+                <span class="icon">&#x2B07;</span> Download CSV
+            </button>
+        </div>
+    </header>
+
+    <!-- Scan Progress Banner -->
+    <div id="scan-banner" class="scan-banner hidden">
+        <div class="scan-info">
+            <span id="scan-status-text">Scanning...</span>
+            <span id="scan-detail"></span>
+        </div>
+        <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+        <button class="tab active" data-tab="all" onclick="switchTab('all')">All Files</button>
+        <button class="tab" data-tab="duplicates" onclick="switchTab('duplicates')">Duplicates</button>
+    </nav>
+
+    <!-- Filters -->
+    <div class="filters">
+        <div class="filter-row">
+            <input type="text" id="search-input" placeholder="Search by name or path..." class="filter-input" />
+            <select id="ext-filter" class="filter-input filter-sm">
+                <option value="">All Types</option>
+            </select>
+            <input type="number" id="min-size" placeholder="Min size (bytes)" class="filter-input filter-sm" />
+            <input type="number" id="max-size" placeholder="Max size (bytes)" class="filter-input filter-sm" />
+            <button class="btn btn-secondary" onclick="applyFilters()">Filter</button>
+            <button class="btn btn-ghost" onclick="clearFilters()">Clear</button>
+        </div>
+    </div>
+
+    <!-- Bulk Actions -->
+    <div class="bulk-actions">
+        <div class="selection-info">
+            <span id="selection-count">0 files selected</span>
+            <button class="btn btn-sm btn-ghost" id="btn-select-all" onclick="toggleSelectAll()">Select All on Page</button>
+        </div>
+        <div class="action-buttons">
+            <button class="btn btn-sm btn-danger" id="btn-bulk-delete" onclick="bulkDelete()" disabled>
+                Delete Selected
+            </button>
+            <button class="btn btn-sm btn-secondary" id="btn-bulk-rename" onclick="openRenameModal()" disabled>
+                Rename Selected
+            </button>
+            <button class="btn btn-sm btn-ghost" id="btn-auto-select-dupes" onclick="autoSelectDuplicates()" style="display:none;">
+                Auto-Select Duplicates
+            </button>
+        </div>
+    </div>
+
+    <!-- Data Table -->
+    <div class="table-container">
+        <table id="file-table">
+            <thead>
+                <tr>
+                    <th class="col-check"><input type="checkbox" id="header-check" onchange="toggleSelectAll()" /></th>
+                    <th class="col-name sortable" data-sort="Name" onclick="sortBy('Name')">
+                        Name <span class="sort-arrow"></span>
+                    </th>
+                    <th class="col-ext sortable" data-sort="Extension" onclick="sortBy('Extension')">
+                        Type <span class="sort-arrow"></span>
+                    </th>
+                    <th class="col-size sortable" data-sort="SizeBytes" onclick="sortBy('SizeBytes')">
+                        Size <span class="sort-arrow"></span>
+                    </th>
+                    <th class="col-path sortable" data-sort="FullPath" onclick="sortBy('FullPath')">
+                        Path <span class="sort-arrow"></span>
+                    </th>
+                    <th class="col-date sortable" data-sort="LastModified" onclick="sortBy('LastModified')">
+                        Modified <span class="sort-arrow"></span>
+                    </th>
+                    <th class="col-date sortable" data-sort="DateCreated" onclick="sortBy('DateCreated')">
+                        Created <span class="sort-arrow"></span>
+                    </th>
+                    <th class="col-group" id="col-group-header" style="display:none;">Group</th>
+                </tr>
+            </thead>
+            <tbody id="file-tbody">
+                <tr><td colspan="8" class="empty-state">No data loaded. Click "Start Scan" to begin.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination">
+        <div class="page-info">
+            <span id="page-info-text">Page 0 of 0 (0 files)</span>
+        </div>
+        <div class="page-controls">
+            <button class="btn btn-sm btn-ghost" id="btn-first" onclick="goToPage(1)" disabled>&laquo; First</button>
+            <button class="btn btn-sm btn-ghost" id="btn-prev" onclick="goToPage(currentPage-1)" disabled>&lsaquo; Prev</button>
+            <span id="page-numbers" class="page-numbers"></span>
+            <button class="btn btn-sm btn-ghost" id="btn-next" onclick="goToPage(currentPage+1)" disabled>Next &rsaquo;</button>
+            <button class="btn btn-sm btn-ghost" id="btn-last" onclick="goToPage(totalPages)" disabled>Last &raquo;</button>
+            <select id="page-size-select" onchange="changePageSize(this.value)" class="page-size-select">
+                <option value="50">50/page</option>
+                <option value="100" selected>100/page</option>
+                <option value="250">250/page</option>
+                <option value="500">500/page</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Folder Selection Modal -->
+    <div id="folder-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeFolderModal()"></div>
+        <div class="modal-content modal-wide">
+            <h2>Select Folders to Scan</h2>
+            <p>Choose which folders to scan. Leave empty to scan all drives.</p>
+            <div class="folder-picker">
+                <div class="folder-browser">
+                    <div class="folder-nav">
+                        <button class="btn btn-sm btn-ghost" id="btn-folder-up" onclick="folderBrowseUp()">&#x2B06; Up</button>
+                        <span id="folder-current-path" class="folder-current-path">(select a drive)</span>
+                    </div>
+                    <div class="folder-drives" id="folder-drives"></div>
+                    <div class="folder-list" id="folder-list"></div>
+                    <div class="folder-add-row">
+                        <button class="btn btn-sm btn-primary" id="btn-add-current" onclick="addCurrentFolder()">+ Add Current Folder</button>
+                        <span class="folder-or">or</span>
+                        <input type="text" id="folder-manual-input" placeholder="Paste folder path..." class="filter-input" />
+                        <button class="btn btn-sm btn-secondary" onclick="addManualFolder()">Add</button>
+                    </div>
+                </div>
+                <div class="folder-selected">
+                    <h4>Selected Folders <span id="selected-folder-count">(0)</span></h4>
+                    <ul id="selected-folder-list" class="selected-folder-list">
+                        <li class="empty-state-sm">No folders selected — will scan all drives</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="startScanWithFolders()">Start Scan</button>
+                <button class="btn btn-ghost" onclick="closeFolderModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rename Modal -->
+    <div id="rename-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeRenameModal()"></div>
+        <div class="modal-content">
+            <h2>Bulk Rename</h2>
+            <p>Apply a rename pattern to <span id="rename-count">0</span> selected files.</p>
+            <div class="rename-options">
+                <label>
+                    <input type="radio" name="rename-mode" value="prefix" checked /> Add prefix
+                </label>
+                <label>
+                    <input type="radio" name="rename-mode" value="suffix" /> Add suffix (before extension)
+                </label>
+                <label>
+                    <input type="radio" name="rename-mode" value="replace" /> Find &amp; Replace
+                </label>
+            </div>
+            <div id="rename-prefix-input" class="rename-field">
+                <input type="text" id="rename-prefix" placeholder="Prefix text..." class="filter-input" />
+            </div>
+            <div id="rename-suffix-input" class="rename-field hidden">
+                <input type="text" id="rename-suffix" placeholder="Suffix text..." class="filter-input" />
+            </div>
+            <div id="rename-replace-input" class="rename-field hidden">
+                <input type="text" id="rename-find" placeholder="Find text..." class="filter-input" />
+                <input type="text" id="rename-replace-with" placeholder="Replace with..." class="filter-input" />
+            </div>
+            <div class="rename-preview">
+                <h4>Preview (first 5):</h4>
+                <ul id="rename-preview-list"></ul>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="executeRename()">Rename Files</button>
+                <button class="btn btn-ghost" onclick="closeRenameModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Delete Modal -->
+    <div id="delete-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeDeleteModal()"></div>
+        <div class="modal-content">
+            <h2>Confirm Deletion</h2>
+            <p>Move <strong id="delete-count">0</strong> file(s) to the Recycle Bin?</p>
+            <div class="delete-preview">
+                <ul id="delete-preview-list"></ul>
+            </div>
+            <p class="warning-text">Files will be moved to the Recycle Bin and can be restored.</p>
+            <div class="modal-actions">
+                <button class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+                <button class="btn btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Modal -->
+    <div id="results-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeResultsModal()"></div>
+        <div class="modal-content">
+            <h2 id="results-title">Operation Results</h2>
+            <div id="results-summary"></div>
+            <div class="results-details">
+                <ul id="results-list"></ul>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="closeResultsModal()">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

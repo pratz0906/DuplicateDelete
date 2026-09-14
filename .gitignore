@@ -2,3 +2,15 @@
 file_data.jsonl
 scan_progress.json
 scan_paths.txt
+
+# Compiled replacement
+**/bin/
+**/obj/
+ui/node_modules/
+ui/dist/
+src/DuplicateFinder/wwwroot/
+artifacts/
+TestResults/
+*.db
+*.db-shm
+*.db-wal

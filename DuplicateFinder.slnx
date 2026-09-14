@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DuplicateFinder/DuplicateFinder.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DuplicateFinder.Tests/DuplicateFinder.Tests.csproj" />
+  </Folder>
+</Solution>

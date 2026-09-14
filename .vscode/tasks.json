@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build replacement",
+      "type": "shell",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\build.ps1"],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Build backend",
+      "type": "shell",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}\\src\\DuplicateFinder\\DuplicateFinder.csproj"],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Test backend",
+      "type": "shell",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}\\tests\\DuplicateFinder.Tests\\DuplicateFinder.Tests.csproj"],
+      "group": "test",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Start replacement",
+      "type": "shell",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\start.ps1"],
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}
